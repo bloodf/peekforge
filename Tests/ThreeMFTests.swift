@@ -1,5 +1,5 @@
 import XCTest
-@testable import PeekForge
+@testable import PeekForgeKit
 
 final class ThreeMFTests: XCTestCase {
     func testPaintDecoderLeafStates() {

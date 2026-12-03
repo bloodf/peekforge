@@ -3,13 +3,13 @@ import SceneKit
 import simd
 
 /// Centers a loaded model, fixes Z-up formats, adds lights and a framing camera.
-struct SceneStage {
+public struct SceneStage {
     let scene: SCNScene
     let camera: SCNNode
     let size: SIMD3<Float>
     let triangles: Int
 
-    init(scene: SCNScene, zUp: Bool) {
+    public init(scene: SCNScene, zUp: Bool) {
         let model = SCNNode()
         for child in scene.rootNode.childNodes {
             child.removeFromParentNode()
@@ -69,7 +69,7 @@ struct SceneStage {
         return "\(dims) · \(triangles.formatted()) triangles"
     }
 
-    func snapshot(size: CGSize) -> NSImage {
+    public func snapshot(size: CGSize) -> NSImage {
         let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
         scene.background.contents = NSColor.clear
         renderer.scene = scene

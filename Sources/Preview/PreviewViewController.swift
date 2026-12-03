@@ -1,5 +1,6 @@
 import Cocoa
 import Quartz
+import PeekForgeKit
 
 final class PreviewViewController: NSViewController, QLPreviewingController {
     override func loadView() {

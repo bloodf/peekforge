@@ -3,9 +3,9 @@ import SceneKit
 import WebKit
 
 /// Builds the preview view for a file. Used by the Quick Look extension and the host app.
-enum PreviewFactory {
+public enum PreviewFactory {
     @MainActor
-    static func makeView(for url: URL) async throws -> NSView {
+    public static func makeView(for url: URL) async throws -> NSView {
         let ext = url.pathExtension.lowercased()
         if ModelLoader.markdownExtensions.contains(ext) {
             let data = try Data(contentsOf: url)
@@ -71,7 +71,7 @@ final class MarkdownPreviewView: NSView, WKNavigationDelegate {
 
     @MainActor
     func render(_ markdown: String) async throws {
-        guard let web = Bundle.main.url(forResource: "Web", withExtension: nil) else {
+        guard let web = Bundle(for: MarkdownPreviewView.self).url(forResource: "Web", withExtension: nil) else {
             throw CocoaError(.fileNoSuchFile)
         }
         try await withCheckedThrowingContinuation { continuation in
@@ -111,7 +111,7 @@ final class MarkdownPreviewView: NSView, WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { return decisionHandler(.cancel) }
-        if url.isFileURL, url.path.hasPrefix(Bundle.main.bundlePath) { return decisionHandler(.allow) }
+        if url.isFileURL, url.path.hasPrefix(Bundle(for: MarkdownPreviewView.self).bundlePath) { return decisionHandler(.allow) }
         if action.navigationType == .linkActivated, ["http", "https", "mailto"].contains(url.scheme ?? "") {
             NSWorkspace.shared.open(url)
         }

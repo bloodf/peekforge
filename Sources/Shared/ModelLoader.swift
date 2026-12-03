@@ -17,15 +17,15 @@ enum ModelLoaderError: LocalizedError {
 }
 
 /// Loads any supported 3D file into an SCNScene (blocking; call off the main thread).
-enum ModelLoader {
+public enum ModelLoader {
     static let markdownExtensions: Set<String> = ["md", "markdown", "mdown", "mkd", "mkdn", "mdx"]
     static let cadExtensions: Set<String> = ["step", "stp", "iges", "igs"]
     static let modelIOExtensions: Set<String> = ["obj", "ply", "usd", "usda", "usdc", "usdz", "abc"]
     static let modelExtensions: Set<String> = modelIOExtensions.union(cadExtensions).union(["stl", "3mf", "glb", "gltf"])
     /// Formats authored Z-up (3D printing / CAD); rotated to SceneKit's Y-up.
-    static let zUpExtensions: Set<String> = ["stl", "3mf", "step", "stp", "iges", "igs"]
+    public static let zUpExtensions: Set<String> = ["stl", "3mf", "step", "stp", "iges", "igs"]
 
-    static func load(_ url: URL) throws -> SCNScene {
+    public static func load(_ url: URL) throws -> SCNScene {
         let ext = url.pathExtension.lowercased()
         switch ext {
         case "stl":

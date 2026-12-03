@@ -1,6 +1,6 @@
 import XCTest
 import SceneKit
-@testable import PeekForge
+@testable import PeekForgeKit
 
 final class ModelLoaderTests: XCTestCase {
     /// One-triangle GLB built in memory, so the test needs no fixture files.

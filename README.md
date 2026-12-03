@@ -24,19 +24,28 @@ Quick Look (Space-bar preview) for Markdown and 3D-printing / CAD files on macOS
 
 3D previews are interactive: drag to orbit, scroll or pinch to zoom, two-finger drag or right-drag to pan. The bottom bar shows the model size in file units (mm for printing formats) and the triangle count. Z-up formats (STL, 3MF, STEP, IGES) are turned upright automatically.
 
-## Build
-
-Requirements: Xcode 26+, [XcodeGen](https://github.com/yonaskolb/XcodeGen), Homebrew `opencascade`.
+## Install
 
 ```sh
-brew install xcodegen opencascade
+brew install --cask bloodf/tap/peekforge
+```
+
+Or download `PeekForge-<version>.zip` from [Releases](https://github.com/bloodf/peekforge/releases), unzip, and move `PeekForge.app` to `/Applications`. Releases are signed with a Developer ID, notarized, and universal (Apple silicon + Intel). macOS 15 or later.
+
+Launch PeekForge once so macOS registers the extensions. If previews don't appear, enable PeekForge in **System Settings › General › Login Items & Extensions › Quick Look**, then run `qlmanage -r && qlmanage -r cache`.
+
+## Build from source
+
+Requirements: Xcode 26+, [XcodeGen](https://github.com/yonaskolb/XcodeGen), CMake and Ninja.
+
+```sh
+brew install xcodegen cmake ninja
+Scripts/build-occt.sh          # one-time: static universal OpenCascade into vendor/occt
 xcodegen generate
 xcodebuild -project PeekForge.xcodeproj -scheme PeekForge -configuration Release -derivedDataPath build build
 ```
 
 Set `DEVELOPMENT_TEAM` in `project.yml` to your own team ID.
-
-`Scripts/embed-occt.sh` runs as the app's last build phase. It copies the OpenCascade dylibs and their dependencies (tbb, freetype, …) into `PeekForge.app/Contents/Frameworks`, rewrites their install names to `@rpath`, and re-signs them. The app is about 70 MB, mostly OpenCascade.
 
 The Markdown renderer lives in `web/` and is prebuilt into `Resources/Web`, which is committed, so an Xcode build does not need a JS toolchain. To rebuild it after changing `web/`:
 
@@ -44,11 +53,7 @@ The Markdown renderer lives in `web/` and is prebuilt into `Resources/Web`, whic
 cd web && ./build.sh   # needs bun
 ```
 
-## Install
-
-1. Copy `build/Build/Products/Release/PeekForge.app` to `/Applications`.
-2. Launch it once. This registers the extensions.
-3. If previews still don't appear, enable PeekForge in **System Settings › General › Login Items & Extensions › Quick Look**, then run `qlmanage -r && qlmanage -r cache`.
+`Scripts/release.sh` archives, signs with Developer ID, notarizes (notarytool keychain profile `peekforge`), staples and zips a release.
 
 ## Tests
 
@@ -63,7 +68,7 @@ The tests cover 3MF parsing (materials, components, Bambu paint and filament col
 - **3MF paint:** a painted triangle takes its dominant paint color. Sub-triangle paint borders are not rebuilt, so very coarse meshes with fine painting look blocky.
 - **Markdown relative images** (`![](img.png)`) don't load: the sandboxed extension can only read the file being previewed. Remote `https:` images do load. Scripts in Markdown never run (CSP).
 - **Split `.gltf` / OBJ+MTL:** in Quick Look, separate `.bin`, `.mtl` and texture files next to the model can't be read (sandbox). The host app has the same sandbox limit. Self-contained `.glb` works fully.
-- **System-owned types:** if another installed app (for example a slicer or Reality Composer) also registers a Quick Look generator for `.glb` or `.obj`, macOS may choose that one instead.
+- **Other Quick Look extensions win sometimes:** if another app also handles a type (for example ThumbHost3mf for 3MF thumbnails, QuickLookStep for STEP, or the system SceneKit previewer for STL/OBJ), macOS may pick that one. Turn the other one off in **System Settings › General › Login Items & Extensions › Quick Look**.
 - **STEP mesh quality** is fixed at 0.15% of the model's diagonal. Very large assemblies can take a few seconds.
 
 ## Try it

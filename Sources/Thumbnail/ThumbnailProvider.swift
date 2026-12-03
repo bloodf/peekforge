@@ -1,5 +1,6 @@
 import AppKit
 import QuickLookThumbnailing
+import PeekForgeKit
 
 final class ThumbnailProvider: QLThumbnailProvider {
     override func provideThumbnail(for request: QLFileThumbnailRequest,

@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import PeekForgeKit
 
 @main
 struct PeekForgeApp: App {

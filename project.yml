@@ -5,6 +5,10 @@ options:
     macOS: "15.0"
   createIntermediateGroups: true
 
+configFiles:
+  Debug: vendor/occt/occt.xcconfig
+  Release: vendor/occt/occt.xcconfig
+
 packages:
   GLTFKit2:
     url: https://github.com/warrenm/GLTFKit2
@@ -24,13 +28,9 @@ settings:
     ENABLE_HARDENED_RUNTIME: YES
     ENABLE_DEBUG_DYLIB: NO
     CLANG_CXX_LANGUAGE_STANDARD: c++17
-    HEADER_SEARCH_PATHS: /opt/homebrew/opt/opencascade/include/opencascade
-    LIBRARY_SEARCH_PATHS: /opt/homebrew/opt/opencascade/lib
-    SWIFT_OBJC_BRIDGING_HEADER: Sources/Shared/PeekForge-Bridging-Header.h
-    # Homebrew OCCT dylibs are copied + rewritten into Contents/Frameworks by Scripts/embed-occt.sh
-    OTHER_LDFLAGS: >-
-      -lTKDESTEP -lTKDEIGES -lTKDE -lTKXSBase -lTKXCAF -lTKVCAF -lTKLCAF -lTKCAF -lTKCDF
-      -lTKRWMesh -lTKMesh -lTKBRep -lTKTopAlgo -lTKGeomBase -lTKG3d -lTKG2d -lTKMath -lTKernel
+    # Static universal OpenCascade from Scripts/build-occt.sh (macOS 15+).
+    HEADER_SEARCH_PATHS: $(SRCROOT)/vendor/occt/include/opencascade
+    LIBRARY_SEARCH_PATHS: $(SRCROOT)/vendor/occt/lib
 
 targets:
   PeekForge:
@@ -38,13 +38,9 @@ targets:
     platform: macOS
     sources:
       - Sources/App
-      - Sources/Shared
-      - path: Resources/Web
-        type: folder
-        buildPhase: resources
     dependencies:
+      - target: PeekForgeKit
       - package: GLTFKit2
-      - package: ZIPFoundation
       - target: PeekForgePreview
       - target: PeekForgeThumbnail
     info:
@@ -103,30 +99,20 @@ targets:
         com.apple.security.app-sandbox: true
         com.apple.security.files.user-selected.read-only: true
         com.apple.security.network.client: true
-        com.apple.security.cs.disable-library-validation: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.bloodf.peekforge
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         LD_RUNPATH_SEARCH_PATHS: "@executable_path/../Frameworks"
-    postBuildScripts:
-      - name: Embed OpenCascade
-        script: '"$SRCROOT/Scripts/embed-occt.sh"'
-        basedOnDependencyAnalysis: false
 
   PeekForgePreview:
     type: app-extension
     platform: macOS
     sources:
       - Sources/Preview
-      - Sources/Shared
-      - path: Resources/Web
-        type: folder
-        buildPhase: resources
     dependencies:
-      - package: GLTFKit2
+      - target: PeekForgeKit
         embed: false
-      - package: ZIPFoundation
       - sdk: Quartz.framework
     info:
       path: Sources/Preview/Info.plist
@@ -161,7 +147,6 @@ targets:
         com.apple.security.files.user-selected.read-only: true
         # WKWebView content process stays blank inside sandboxed QL extensions without this
         com.apple.security.network.client: true
-        com.apple.security.cs.disable-library-validation: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.bloodf.peekforge.preview
@@ -172,11 +157,9 @@ targets:
     platform: macOS
     sources:
       - Sources/Thumbnail
-      - Sources/Shared
     dependencies:
-      - package: GLTFKit2
+      - target: PeekForgeKit
         embed: false
-      - package: ZIPFoundation
       - sdk: QuickLookThumbnailing.framework
     info:
       path: Sources/Thumbnail/Info.plist
@@ -193,11 +176,33 @@ targets:
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.files.user-selected.read-only: true
-        com.apple.security.cs.disable-library-validation: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.bloodf.peekforge.thumbnail
         LD_RUNPATH_SEARCH_PATHS: "@executable_path/../Frameworks @executable_path/../../../../Frameworks"
+
+  # Shared loaders, viewers, web renderer and the single copy of OpenCascade.
+  PeekForgeKit:
+    type: framework
+    platform: macOS
+    sources:
+      - path: Sources/Shared
+        headerVisibility: public
+      - path: Resources/Web
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: GLTFKit2
+        embed: false
+      - package: ZIPFoundation
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.bloodf.peekforge.kit
+        DEFINES_MODULE: YES
+        GENERATE_INFOPLIST_FILE: YES
+        # OCCT_LIBS comes from vendor/occt/occt.xcconfig, written by Scripts/build-occt.sh.
+        OTHER_LDFLAGS: $(inherited) $(OCCT_LIBS) -lc++ -framework AppKit -framework IOKit
+        LD_RUNPATH_SEARCH_PATHS: "@loader_path/../../../ @executable_path/../Frameworks"
 
   PeekForgeTests:
     type: bundle.unit-test
@@ -205,6 +210,8 @@ targets:
     sources: [Tests]
     dependencies:
       - target: PeekForge
+      - target: PeekForgeKit
+        embed: false
     settings:
       base:
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/PeekForge.app/Contents/MacOS/PeekForge"
