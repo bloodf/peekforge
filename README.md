@@ -1,6 +1,17 @@
+<p align="center"><img src="docs/images/banner.png" alt="PeekForge: Quick Look for Markdown and 3D printing files"></p>
+
 # PeekForge
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) ![macOS 15+](https://img.shields.io/badge/macOS-15%2B-blue)
+
 Quick Look (Space-bar preview) for Markdown and 3D-printing / CAD files on macOS.
+
+<p align="center">
+  <img src="docs/images/shot-3mf-dark.png" width="49%" alt="Multi-color 3MF preview">
+  <img src="docs/images/shot-md-dark.png" width="40%" alt="Markdown preview with Mermaid, KaTeX and alerts">
+</p>
+
+<p align="center"><sub>Real renders from PeekForge of <a href="docs/demo/multicolor-vase.3mf">docs/demo/multicolor-vase.3mf</a> (Bambu-style painted 3MF, 4 filaments) and <a href="docs/demo/demo.md">docs/demo/demo.md</a>.</sub></p>
 
 | Format | Preview | Thumbnail | Notes |
 |---|---|---|---|
@@ -55,6 +66,12 @@ The tests cover 3MF parsing (materials, components, Bambu paint and filament col
 - **System-owned types:** if another installed app (for example a slicer or Reality Composer) also registers a Quick Look generator for `.glb` or `.obj`, macOS may choose that one instead.
 - **STEP mesh quality** is fixed at 0.15% of the model's diagonal. Very large assemblies can take a few seconds.
 
-## License notes
+## Try it
 
-OpenCascade is LGPL-2.1 with an exception, and it is linked dynamically. Mermaid, KaTeX, highlight.js, markdown-it and its plugins are MIT/BSD. Viz.js (Graphviz) is MIT, and Graphviz itself is EPL.
+`docs/demo/` holds a painted 4-color 3MF and a Markdown file that uses most of the supported extensions. Select either one in Finder and press Space.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+Bundled third-party components keep their own licenses: OpenCascade is LGPL-2.1 with an exception and is linked dynamically. Mermaid, KaTeX, highlight.js, markdown-it and its plugins are MIT/BSD. Viz.js (Graphviz) is MIT, and Graphviz itself is EPL.
