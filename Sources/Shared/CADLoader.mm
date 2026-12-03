@@ -15,6 +15,7 @@
 #include <XCAFPrs_DocumentExplorer.hxx>
 
 #include <algorithm>
+#include <mutex>
 #include <cmath>
 #include <vector>
 
@@ -73,9 +74,17 @@ static void PFTriangulate(const Handle(TDocStd_Document) &doc) {
 @implementation PFCADLoader
 
 + (nullable PFCADMesh *)loadFileAtPath:(NSString *)path error:(NSError **)error {
+    // XCAFApp_Application is a process-wide singleton without internal locking;
+    // thumbnails can be requested concurrently.
+    static std::mutex lock;
+    std::lock_guard<std::mutex> guard(lock);
+    Handle(XCAFApp_Application) app = XCAFApp_Application::GetApplication();
+    Handle(TDocStd_Document) doc;
+    struct Closer {
+        Handle(XCAFApp_Application) &app; Handle(TDocStd_Document) &doc;
+        ~Closer() { if (!doc.IsNull() && doc->IsOpened()) { try { app->Close(doc); } catch (...) {} } }
+    } closer{app, doc};
     try {
-        Handle(XCAFApp_Application) app = XCAFApp_Application::GetApplication();
-        Handle(TDocStd_Document) doc;
         app->NewDocument("BinXCAF", doc);
         if (!PFReadDocument(path, doc)) {
             if (error) *error = PFError(@"OpenCascade could not read this file.");
@@ -110,8 +119,6 @@ static void PFTriangulate(const Handle(TDocStd_Document) &doc) {
                 }
             }
         }
-        app->Close(doc);
-
         if (indices.empty()) {
             if (error) *error = PFError(@"The file contains no surfaces to display.");
             return nil;

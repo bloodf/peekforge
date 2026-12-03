@@ -65,3 +65,27 @@ final class ThreeMFTests: XCTestCase {
         XCTAssertEqual(colors, [SIMD4<Float>(1, 0, 0, 1), SIMD4<Float>(0, 0, 1, 1)])
     }
 }
+
+final class ThreeMFHardeningTests: XCTestCase {
+    func testBadIndicesAndCyclesDoNotCrash() throws {
+        let root = """
+        <model><resources>
+         <object id="1"><mesh><vertices>
+           <vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/><vertex x="0" y="1" z="0"/>
+         </vertices><triangles>
+           <triangle v1="-1" v2="1" v3="2"/><triangle v1="0" v2="9" v3="2"/><triangle v1="0" v2="1" v3="2"/>
+         </triangles></mesh></object>
+         <object id="2"><components><component objectid="3"/><component objectid="1"/></components></object>
+         <object id="3"><components><component objectid="2"/></components></object>
+        </resources><build><item objectid="2"/></build></model>
+        """
+        let mesh = try ThreeMFLoader.load { $0 == "3D/3dmodel.model" ? Data(root.utf8) : nil }
+        // Only the valid triangle survives; the 2->3->2 cycle is cut, so object 1 is emitted once.
+        XCTAssertEqual(mesh.positions.count % 3, 0)
+        XCTAssertEqual(mesh.positions.count, 3)
+    }
+
+    func testDeepPaintStringDoesNotOverflow() {
+        XCTAssertEqual(PaintDecoder.dominantState(String(repeating: "1", count: 200_000)), 0)
+    }
+}

@@ -39,6 +39,7 @@ struct ContentView: View {
     }
 
     private func open(_ url: URL) {
+        file?.stopAccessingSecurityScopedResource()
         _ = url.startAccessingSecurityScopedResource()
         file = url
     }

@@ -8,7 +8,8 @@ enum PreviewFactory {
     static func makeView(for url: URL) async throws -> NSView {
         let ext = url.pathExtension.lowercased()
         if ModelLoader.markdownExtensions.contains(ext) {
-            let text = try String(contentsOf: url, encoding: .utf8)
+            let data = try Data(contentsOf: url)
+            let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
             let view = MarkdownPreviewView()
             try await view.render(text)
             return view
@@ -88,6 +89,11 @@ final class MarkdownPreviewView: NSView, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loaded?.resume()
+        loaded = nil
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        loaded?.resume(throwing: CocoaError(.executableLoad))
         loaded = nil
     }
 

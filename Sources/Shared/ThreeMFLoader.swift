@@ -20,6 +20,9 @@ enum ThreeMFError: LocalizedError {
 ///   Bambu Studio, OrcaSlicer and PrusaSlicer, colored with the project's filament colors.
 enum ThreeMFLoader {
     static let defaultColor = SIMD4<Float>(0.72, 0.74, 0.78, 1)
+    static let maxComponentDepth = 16
+    /// Refuse to inflate a single part beyond this (zip-bomb guard).
+    static let maxEntrySize: UInt64 = 2 << 30
 
     static func load(_ url: URL) throws -> ColoredMesh {
         let archive = try Archive(url: url, accessMode: .read)
@@ -45,8 +48,11 @@ enum ThreeMFLoader {
         }
 
         func emit(path: String, objectID: String, transform: simd_float4x4,
-                  rootObject: String, partID: String?, extruder: Int?) {
-            guard let model = file(path), let object = model.objects[objectID] else { return }
+                  rootObject: String, partID: String?, extruder: Int?, visiting: Set<String> = []) {
+            let key = normalize(path) + "#" + objectID
+            // Malformed/hostile files: component cycles or absurd nesting.
+            guard !visiting.contains(key), visiting.count < maxComponentDepth,
+                  let model = file(path), let object = model.objects[objectID] else { return }
 
             var extruder = extruder
             if let partID, let partExtruder = slicer.partExtruder[rootObject]?[partID], partExtruder > 0 {
@@ -57,11 +63,13 @@ enum ThreeMFLoader {
 
             if !object.triangles.isEmpty {
                 let volumes = slicer.volumeExtruders[rootObject] ?? []
-                for (index, tri) in object.triangles.enumerated() {
+                let valid = object.vertices.indices
+                for (index, tri) in object.triangles.enumerated()
+                where valid.contains(tri.v1) && valid.contains(tri.v2) && valid.contains(tri.v3) {
                     let color = colorFor(tri, index: index, object: object, model: model,
                                          slicer: slicer, extruder: extruder, volumes: volumes)
-                    for vertexIndex in [tri.v1, tri.v2, tri.v3] {
-                        guard vertexIndex < object.vertices.count else { continue }
+                    for corner in 0..<3 {
+                        let vertexIndex = corner == 0 ? tri.v1 : corner == 1 ? tri.v2 : tri.v3
                         let v = transform * SIMD4<Float>(object.vertices[vertexIndex], 1)
                         mesh.positions.append(SIMD3(v.x, v.y, v.z))
                         mesh.colors.append(color)
@@ -72,7 +80,8 @@ enum ThreeMFLoader {
             for component in object.components {
                 emit(path: component.path ?? path, objectID: component.objectID,
                      transform: transform * component.transform, rootObject: rootObject,
-                     partID: partID ?? component.objectID, extruder: extruder)
+                     partID: partID ?? component.objectID, extruder: extruder,
+                     visiting: visiting.union([key]))
             }
         }
 
@@ -84,10 +93,6 @@ enum ThreeMFLoader {
             emit(path: item.path ?? rootPath, objectID: item.objectID, transform: item.transform,
                  rootObject: item.objectID, partID: nil, extruder: nil)
         }
-        // Drop a trailing partial triangle if an index was out of range.
-        let usable = mesh.positions.count - mesh.positions.count % 3
-        mesh.positions.removeLast(mesh.positions.count - usable)
-        mesh.colors.removeLast(mesh.colors.count - usable)
         return mesh
     }
 
@@ -125,6 +130,7 @@ enum ThreeMFLoader {
         guard let entry = archive[key] ?? archive.first(where: { $0.path.lowercased() == key.lowercased() }) else {
             return nil
         }
+        guard entry.uncompressedSize <= maxEntrySize else { return nil }
         var data = Data()
         do {
             _ = try archive.extract(entry, skipCRC32: true) { data.append($0) }

@@ -31,10 +31,15 @@ enum STLLoader {
         return mesh
     }
 
-    /// Binary when the header's triangle count matches the file size (ASCII files can start with "solid" too).
+    /// Binary when the header's triangle count fits the file (some exporters pad the end) and the
+    /// start doesn't look like ASCII ("solid" + "facet"); ASCII headers can begin with "solid" too.
     private static func isBinary(_ data: Data) -> Bool {
         guard data.count >= 84 else { return false }
-        return 84 + Int(data.loadLE(at: 80)) * 50 == data.count
+        let expected = 84 + Int(data.loadLE(at: 80)) * 50
+        if expected == data.count { return true }
+        guard expected < data.count else { return false }
+        let head = String(decoding: data.prefix(1024), as: UTF8.self)
+        return !(head.hasPrefix("solid") && head.contains("facet"))
     }
 }
 

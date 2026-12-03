@@ -51,6 +51,7 @@ The tests cover 3MF parsing (materials, components, Bambu paint and filament col
 
 - **3MF paint:** a painted triangle takes its dominant paint color. Sub-triangle paint borders are not rebuilt, so very coarse meshes with fine painting look blocky.
 - **Markdown relative images** (`![](img.png)`) don't load: the sandboxed extension can only read the file being previewed. Remote `https:` images do load. Scripts in Markdown never run (CSP).
+- **Split `.gltf` / OBJ+MTL:** in Quick Look, separate `.bin`, `.mtl` and texture files next to the model can't be read (sandbox). Self-contained `.glb` works fully, and the host app opens split files fine.
 - **System-owned types:** if another installed app (for example a slicer or Reality Composer) also registers a Quick Look generator for `.glb` or `.obj`, macOS may choose that one instead.
 - **STEP mesh quality** is fixed at 0.15% of the model's diagonal. Very large assemblies can take a few seconds.
 

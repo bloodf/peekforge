@@ -17,8 +17,9 @@ enum PaintDecoder {
         var weights: [Int: Double] = [:]
         var cursor = 0
 
-        func readNode(weight: Double) {
-            guard cursor < nibbles.count else { return }
+        // Real slicer trees are shallow; cap depth so hostile strings can't blow the stack.
+        func readNode(weight: Double, depth: Int) {
+            guard cursor < nibbles.count, depth < 32 else { return }
             let code = nibbles[cursor]
             cursor += 1
             let splitSides = code & 0b11
@@ -33,11 +34,11 @@ enum PaintDecoder {
             }
             let children = splitSides + 1
             for _ in 0..<children {
-                readNode(weight: weight / Double(children))
+                readNode(weight: weight / Double(children), depth: depth + 1)
             }
         }
 
-        readNode(weight: 1)
+        readNode(weight: 1, depth: 0)
         return weights.max { $0.value < $1.value }?.key ?? 0
     }
 

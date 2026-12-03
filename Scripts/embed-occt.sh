@@ -5,7 +5,8 @@ set -euo pipefail
 
 APP="$TARGET_BUILD_DIR/$WRAPPER_NAME"
 FW="$APP/Contents/Frameworks"
-OCCT_LIB="$(brew --prefix opencascade 2>/dev/null || echo /opt/homebrew/opt/opencascade)/lib"
+BREW="$(brew --prefix 2>/dev/null || echo /opt/homebrew)"
+OCCT_LIB="$BREW/opt/opencascade/lib"
 SIGN_ID="${EXPANDED_CODE_SIGN_IDENTITY:--}"
 mkdir -p "$FW"
 
@@ -25,11 +26,11 @@ while [ ${#queue[@]} -gt 0 ]; do
   while read -r dep; do
     name="$(basename "$dep")"
     case "$dep" in
-      /opt/homebrew/*) src="$dep" ;;
+      "$BREW"/*) src="$dep" ;;
       @rpath/*.dylib)
         [ -f "$FW/$name" ] && continue
         src="$OCCT_LIB/$name"
-        [ -f "$src" ] || src="$(ls /opt/homebrew/opt/*/lib/"$name" 2>/dev/null | head -1)"
+        [ -f "$src" ] || src="$(ls "$BREW"/opt/*/lib/"$name" 2>/dev/null | head -1 || true)"
         [ -n "$src" ] || { echo "error: cannot resolve $dep needed by $bin" >&2; exit 1; } ;;
       *) continue ;;
     esac
@@ -40,7 +41,7 @@ while [ ${#queue[@]} -gt 0 ]; do
       queue+=("$FW/$name")
       copied+=("$FW/$name")
     fi
-    [[ "$dep" == /opt/homebrew/* ]] && install_name_tool -change "$dep" "@rpath/$name" "$bin" 2>/dev/null
+    [[ "$dep" == "$BREW"/* ]] && install_name_tool -change "$dep" "@rpath/$name" "$bin" 2>/dev/null
   done < <(otool -L "$bin" | awk 'NR>1 {print $1}')
 done
 
@@ -51,4 +52,9 @@ for appex in "${appexes[@]+"${appexes[@]}"}"; do
   codesign --force --sign "$SIGN_ID" --timestamp=none --options runtime \
     --preserve-metadata=identifier,entitlements,flags "$appex"
 done
+# Fail loudly if anything still points outside the bundle/system.
+leaks="$(for f in "$APP"/Contents/MacOS/* "$APP"/Contents/PlugIns/*.appex/Contents/MacOS/* "$FW"/*.dylib; do
+  otool -L "$f" | awk 'NR>1 {print $1}' | grep -vE '^(/usr/lib/|/System/|@rpath/|@executable_path/|@loader_path/)' | sed "s|^|$f -> |"
+done || true)"
+[ -z "$leaks" ] || { echo "error: non-bundled library references:" >&2; echo "$leaks" >&2; exit 1; }
 echo "embed-occt: copied ${#copied[@]} dylibs"
